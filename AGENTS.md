@@ -30,3 +30,6 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - Botnoi is called from the `chat` server function in src/lib/chat.functions.ts (this stack has no Edge Functions); URL and key come from BOTNOI_API_URL / BOTNOI_API_KEY secrets.
+
+- Room visualization uses client-safe state and explicit demo data in src/lib/rooms.ts until a real availability source is supplied; never imply demo changes create reservations.
+- The floor plan uses react-zoom-pan-pinch after hydration for wheel, touch zoom and pan; keep chat available as a secondary expandable panel.
