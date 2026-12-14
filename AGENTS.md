@@ -28,3 +28,5 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Botnoi is called from the `chat` server function in src/lib/chat.functions.ts (this stack has no Edge Functions); URL and key come from BOTNOI_API_URL / BOTNOI_API_KEY secrets.
