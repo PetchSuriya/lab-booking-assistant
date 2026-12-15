@@ -5,7 +5,7 @@ import { useHydrated } from "@tanstack/react-router";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import { ArrowUpRight, DoorOpen, Users, LayoutGrid, Plus, Minus, RotateCcw } from "lucide-react";
 import { demoRooms, roomPresentation, type Booking, type Room } from "../lib/rooms";
-import { createBooking, listBookings, listRooms } from "../lib/booking.functions";
+import { checkout, createBooking, currentBooking, listRooms } from "../lib/booking.functions";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -53,58 +53,45 @@ function BotnoiChat() {
 
 const fieldClass = "w-full rounded-md border bg-background px-3 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring";
 
-function todayInThailand() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
-}
-
-function RoomBookings({ room, onBooked }: { room: Room; onBooked: () => Promise<void> }) {
-  const fetchBookings = useServerFn(listBookings);
+function RoomBookings({ room, onChanged }: { room: Room; onChanged: () => Promise<void> }) {
+  const fetchBooking = useServerFn(currentBooking);
   const book = useServerFn(createBooking);
-  const [date, setDate] = useState(todayInThailand);
-  const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const leave = useServerFn(checkout);
+  const [booking, setBooking] = useState<Booking | null | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
-  async function load(d = date) {
-    setBookings(null);
+  async function load() {
     try {
-      const r = await fetchBookings({ data: { roomId: Number(room.id), date: d } });
-      setBookings("bookings" in r ? r.bookings : []);
+      const r = await fetchBooking({ data: { roomId: Number(room.id) } });
+      setBooking("booking" in r ? r.booking : null);
     } catch {
-      setBookings([]);
+      setBooking(null);
     }
   }
 
   useEffect(() => {
-    void load(date);
+    void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date]);
+  }, [room.status]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
-    const f = new FormData(form);
+    const fullName = String(new FormData(form).get("fullName"));
+    const occupied = booking != null;
     setSaving(true);
     setNotice(null);
     try {
-      const r = await book({
-        data: {
-          roomId: Number(room.id),
-          fullName: String(f.get("fullName")),
-          studentId: String(f.get("studentId")),
-          date,
-          startTime: String(f.get("startTime")),
-          endTime: String(f.get("endTime")),
-          peopleCount: Number(f.get("peopleCount")),
-          purpose: String(f.get("purpose") ?? ""),
-        },
-      });
+      const r = occupied
+        ? await leave({ data: { roomId: Number(room.id), fullName } })
+        : await book({ data: { roomId: Number(room.id), fullName } });
       if ("booking" in r) {
-        setNotice({ ok: true, text: "จองสำเร็จแล้ว" });
+        setNotice({ ok: true, text: occupied ? "ออกจากห้องแล้ว ห้องว่างแล้ว" : "จองสำเร็จแล้ว" });
         form.reset();
-        await Promise.all([load(), onBooked()]);
+        await Promise.all([load(), onChanged()]);
       } else {
-        setNotice({ ok: false, text: r.message && r.error !== "db_error" ? r.message : "จองไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" });
+        setNotice({ ok: false, text: r.message && r.error !== "db_error" ? r.message : "ทำรายการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" });
       }
     } catch {
       setNotice({ ok: false, text: "ข้อมูลไม่ครบหรือไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง" });
@@ -113,42 +100,21 @@ function RoomBookings({ room, onBooked }: { room: Room; onBooked: () => Promise<
     }
   }
 
+  if (booking === undefined) return <p className="text-xs text-muted-foreground">กำลังโหลด...</p>;
   return (
-    <div className="space-y-5 text-sm">
-      <div>
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <strong className="text-sm font-semibold">รายการจอง</strong>
-          <input type="date" aria-label="วันที่" value={date} min={todayInThailand()} onChange={(e) => e.target.value && setDate(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-xs" />
-        </div>
-        {bookings === null ? (
-          <p className="text-xs text-muted-foreground">กำลังโหลด...</p>
-        ) : bookings.length === 0 ? (
-          <p className="text-xs text-muted-foreground">ยังไม่มีการจองในวันนี้</p>
-        ) : (
-          <ul className="space-y-1.5">
-            {bookings.map((b) => (
-              <li key={b.id} className="flex justify-between gap-2 rounded-md bg-secondary px-3 py-2 text-xs">
-                <span className="font-medium">{b.start_time.slice(0, 5)}–{b.end_time.slice(0, 5)}</span>
-                <span className="truncate text-muted-foreground">{b.purpose || `${b.people_count} คน`}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <form onSubmit={submit} className="space-y-2.5 border-t pt-4">
-        <strong className="block text-sm font-semibold">จองห้องนี้ ({date})</strong>
-        <input name="fullName" required maxLength={200} placeholder="ชื่อ-นามสกุล" aria-label="ชื่อ-นามสกุล" className={fieldClass} />
-        <input name="studentId" required maxLength={50} placeholder="รหัสนักศึกษา" aria-label="รหัสนักศึกษา" className={fieldClass} />
-        <div className="grid grid-cols-2 gap-2">
-          <label className="text-xs text-muted-foreground">เริ่ม<input name="startTime" type="time" required className={fieldClass} /></label>
-          <label className="text-xs text-muted-foreground">สิ้นสุด<input name="endTime" type="time" required className={fieldClass} /></label>
-        </div>
-        <label className="block text-xs text-muted-foreground">จำนวนคน (สูงสุด {room.capacity})<input name="peopleCount" type="number" min={1} max={room.capacity} required className={fieldClass} /></label>
-        <input name="purpose" maxLength={500} placeholder="วัตถุประสงค์ (ไม่บังคับ)" aria-label="วัตถุประสงค์" className={fieldClass} />
-        {notice && <p role="status" className={`text-xs ${notice.ok ? "text-green-700" : "text-destructive"}`}>{notice.text}</p>}
-        <button type="submit" disabled={saving} className="demo-toggle disabled:opacity-50">{saving ? "กำลังบันทึก..." : "ยืนยันการจอง"}<ArrowUpRight size={17} /></button>
-      </form>
-    </div>
+    <form onSubmit={submit} className="space-y-2.5 border-t pt-4 text-sm">
+      {booking ? <>
+        <p className="rounded-md bg-secondary px-3 py-2 text-xs">จองโดย <span className="font-medium">{booking.full_name}</span></p>
+        <strong className="block text-sm font-semibold">ออกจากห้อง</strong>
+        <input name="fullName" required maxLength={200} placeholder="ชื่อผู้จอง (เพื่อยืนยัน)" aria-label="ชื่อผู้จอง" className={fieldClass} />
+      </> : <>
+        <strong className="block text-sm font-semibold">จองห้องนี้</strong>
+        <input name="fullName" required maxLength={200} placeholder="ชื่อผู้จอง" aria-label="ชื่อผู้จอง" className={fieldClass} />
+      </>}
+      {notice && <p role="status" className={`text-xs ${notice.ok ? "text-green-700" : "text-destructive"}`}>{notice.text}</p>}
+      <button type="submit" disabled={saving} className="demo-toggle disabled:opacity-50">{saving ? "กำลังบันทึก..." : booking ? "ยืนยันออกจากห้อง" : "ยืนยันการจอง"}<ArrowUpRight size={17} /></button>
+      <p className="text-xs text-muted-foreground">ห้องที่จองจะไม่ว่างจนกว่าจะออกจากห้อง (หรือสิ้นวัน)</p>
+    </form>
   );
 }
 
@@ -235,7 +201,7 @@ function Index() {
             <div className="detail-heading"><h3>{selected.name}</h3><span className={`detail-status ${presentation.className}`}>{presentation.label}</span></div>
             <p className="detail-description">{live ? (selected.equipment || "ห้องปฏิบัติการ") : "ห้องปฏิบัติการคอมพิวเตอร์ (ตัวอย่าง)"}</p>
             <div className="capacity-row"><Users size={18} /><span>ความจุ</span><strong>{selected.capacity} คน</strong></div>
-            {live ? <RoomBookings key={selected.id} room={selected} onBooked={refreshRooms} /> : <>
+            {live ? <RoomBookings key={selected.id} room={selected} onChanged={refreshRooms} /> : <>
             <div className="detail-info">{selected.status === "available" ? "ห้องนี้แสดงเป็นสีเขียวเมื่อว่าง" : "ห้องนี้แสดงเป็นสีแดงเมื่อไม่ว่าง"}<br /><span>สถานะนี้เป็นข้อมูลตัวอย่าง ไม่ใช่การจองจริง</span></div>
             <button className="demo-toggle" onClick={() => setRooms((current) => current.map((room) => room.id === selected.id ? { ...room, status: room.status === "available" ? "occupied" : "available" } : room))}>ทดลองเปลี่ยนเป็น{selected.status === "available" ? "ไม่ว่าง" : "ว่าง"}<ArrowUpRight size={17} /></button>
             <p className="demo-toggle-note">สำหรับดูการเปลี่ยนสีเท่านั้น ไม่บันทึกการจอง</p>

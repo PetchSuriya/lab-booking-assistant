@@ -6,17 +6,25 @@ export type Room = {
   status: RoomStatus;
   equipment?: string | null;
 };
+/** A booking holds only who booked and which room. The room stays occupied until checkout. */
 export type Booking = {
   id: number;
   room_id: number;
   full_name: string;
+};
+
+/**
+ * Database row. date / start_time / end_time are filled by the server (today, now, end of day)
+ * because the table requires them; they only decide whether the booking is still in effect.
+ */
+export type BookingRow = Booking & {
   date: string; // YYYY-MM-DD
   start_time: string; // HH:MM:SS
   end_time: string;
-  people_count: number;
-  purpose: string | null;
   status: string | null;
 };
+
+export const END_OF_DAY = "23:59:59";
 
 // Shown only when the database cannot be reached; labelled as sample data in the UI.
 export const demoRooms: Room[] = [
@@ -62,23 +70,19 @@ export function normTime(t: string) {
   return [h, m, s].map((x) => x.padStart(2, "0")).join(":");
 }
 
-export function isActiveBooking(b: Pick<Booking, "status">) {
-  return b.status?.toLowerCase() !== "cancelled";
+export function isActiveBooking(b: Pick<BookingRow, "status">) {
+  const s = b.status?.toLowerCase();
+  return s !== "cancelled" && s !== "checked_out";
 }
 
-/** Half-open intervals: a booking ending 10:00 does not clash with one starting 10:00. */
-export function timesOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string) {
-  return normTime(aStart) < normTime(bEnd) && normTime(bStart) < normTime(aEnd);
-}
-
-export function isOccupiedAt(bookings: Booking[], roomId: number, date: string, time: string) {
+/** True while a booking holds its room: active, today, and between its start and (checkout or end of day). */
+export function isCurrentBooking(b: BookingRow, date: string, time: string) {
   const t = normTime(time);
-  return bookings.some(
-    (b) =>
-      b.room_id === roomId &&
-      b.date === date &&
-      isActiveBooking(b) &&
-      normTime(b.start_time) <= t &&
-      t < normTime(b.end_time),
+  return (
+    isActiveBooking(b) && b.date === date && normTime(b.start_time) <= t && t < normTime(b.end_time)
   );
+}
+
+export function toBooking({ id, room_id, full_name }: BookingRow): Booking {
+  return { id, room_id, full_name };
 }

@@ -13,10 +13,6 @@ type Method = "GET" | "POST";
 type Result =
   { status: number; ms: number; body: string } | { status: 0; ms: number; body: string };
 
-function todayInThailand() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
-}
-
 const field =
   "w-full rounded-md border bg-background px-3 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring";
 const label = "block space-y-1 text-xs text-muted-foreground";
@@ -44,7 +40,7 @@ function EndpointCard({
   path: string;
   apiKey: string;
   body?: Record<string, unknown>;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }) {
   const [result, setResult] = useState<Result | null>(null);
   const [loading, setLoading] = useState(false);
@@ -160,21 +156,11 @@ function ApiTestPage() {
     }
   }
 
-  const [roomsDate, setRoomsDate] = useState(todayInThailand);
-  const [booking, setBooking] = useState({
-    roomId: "1",
-    fullName: "ทดสอบ ระบบ",
-    studentId: "6500000000",
-    date: todayInThailand(),
-    startTime: "13:00",
-    endTime: "15:00",
-    peopleCount: "5",
-    purpose: "ทดสอบ API",
-  });
+  const [booking, setBooking] = useState({ roomId: "1", fullName: "ทดสอบ ระบบ" });
   const [checkout, setCheckout] = useState({
     by: "roomId" as "roomId" | "bookingId",
     id: "1",
-    studentId: "",
+    fullName: "",
   });
   const setB = (k: keyof typeof booking) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setBooking((b) => ({ ...b, [k]: e.target.value }));
@@ -182,16 +168,10 @@ function ApiTestPage() {
   const bookingBody = {
     roomId: Number(booking.roomId),
     fullName: booking.fullName,
-    studentId: booking.studentId,
-    date: booking.date,
-    startTime: booking.startTime,
-    endTime: booking.endTime,
-    peopleCount: Number(booking.peopleCount),
-    ...(booking.purpose ? { purpose: booking.purpose } : {}),
   };
   const checkoutBody = {
     [checkout.by]: Number(checkout.id),
-    ...(checkout.studentId ? { studentId: checkout.studentId } : {}),
+    ...(checkout.fullName ? { fullName: checkout.fullName } : {}),
   };
 
   return (
@@ -238,93 +218,39 @@ function ApiTestPage() {
 
         <EndpointCard
           title="1. ดูห้อง"
-          description="รายการห้องทั้งหมด พร้อมสถานะตอนนี้ (available / occupied) และรายการจองของวันที่เลือก"
+          description="รายการห้องทั้งหมด พร้อมสถานะตอนนี้ (available / occupied) และชื่อผู้จองของห้องที่ไม่ว่าง"
           method="GET"
-          path={`/api/rooms?date=${roomsDate}`}
+          path="/api/rooms"
           apiKey={apiKey}
-        >
-          <label className={label}>
-            วันที่ (date)
-            <input
-              type="date"
-              value={roomsDate}
-              onChange={(e) => setRoomsDate(e.target.value)}
-              className={field}
-            />
-          </label>
-        </EndpointCard>
+        />
 
         <EndpointCard
           title="2. จองห้อง"
-          description="สร้างการจองใหม่ ระบบตรวจความจุห้อง เวลาที่ผ่านมาแล้ว และเวลาที่ชนกับการจองอื่น"
+          description="จองห้องด้วยชื่อผู้จองและห้อง ห้องจะไม่ว่างทันทีจนกว่าจะออกห้อง (หรือสิ้นวัน) ถ้าห้องถูกจองอยู่จะได้ 409"
           method="POST"
           path="/api/bookings"
           apiKey={apiKey}
           body={bookingBody}
         >
-          <div className="grid grid-cols-2 gap-3">
-            <label className={label}>
-              roomId
-              <input
-                type="number"
-                min={1}
-                value={booking.roomId}
-                onChange={setB("roomId")}
-                className={field}
-              />
-            </label>
-            <label className={label}>
-              peopleCount
-              <input
-                type="number"
-                min={1}
-                value={booking.peopleCount}
-                onChange={setB("peopleCount")}
-                className={field}
-              />
-            </label>
-          </div>
+          <label className={label}>
+            roomId
+            <input
+              type="number"
+              min={1}
+              value={booking.roomId}
+              onChange={setB("roomId")}
+              className={field}
+            />
+          </label>
           <label className={label}>
             fullName
             <input value={booking.fullName} onChange={setB("fullName")} className={field} />
-          </label>
-          <label className={label}>
-            studentId
-            <input value={booking.studentId} onChange={setB("studentId")} className={field} />
-          </label>
-          <label className={label}>
-            date
-            <input type="date" value={booking.date} onChange={setB("date")} className={field} />
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className={label}>
-              startTime
-              <input
-                type="time"
-                value={booking.startTime}
-                onChange={setB("startTime")}
-                className={field}
-              />
-            </label>
-            <label className={label}>
-              endTime
-              <input
-                type="time"
-                value={booking.endTime}
-                onChange={setB("endTime")}
-                className={field}
-              />
-            </label>
-          </div>
-          <label className={label}>
-            purpose (ไม่บังคับ)
-            <input value={booking.purpose} onChange={setB("purpose")} className={field} />
           </label>
         </EndpointCard>
 
         <EndpointCard
           title="3. ออกห้อง"
-          description="จบการใช้ห้องก่อนเวลา การจองที่กำลังใช้อยู่จะสิ้นสุด ณ ตอนนี้ ห้องจึงว่างทันที ใช้ได้เฉพาะช่วงเวลาที่จองไว้"
+          description="จบการจองที่กำลังใช้ห้องอยู่ ห้องจะว่างทันที"
           method="POST"
           path="/api/checkout"
           apiKey={apiKey}
@@ -356,10 +282,10 @@ function ApiTestPage() {
             </label>
           </div>
           <label className={label}>
-            studentId (ไม่บังคับ ถ้าใส่ต้องตรงกับผู้จอง)
+            fullName (ไม่บังคับ ถ้าใส่ต้องตรงกับผู้จอง)
             <input
-              value={checkout.studentId}
-              onChange={(e) => setCheckout((c) => ({ ...c, studentId: e.target.value }))}
+              value={checkout.fullName}
+              onChange={(e) => setCheckout((c) => ({ ...c, fullName: e.target.value }))}
               className={field}
             />
           </label>

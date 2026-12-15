@@ -74,13 +74,13 @@ npm run dev
 
 | | Method & path | Body / query |
 | --- | --- | --- |
-| ดูห้อง | `GET /api/rooms?date=YYYY-MM-DD` | `date` ไม่บังคับ (ค่าเริ่มต้น = วันนี้) |
-| จองห้อง | `POST /api/bookings` | `{ roomId, fullName, studentId, date, startTime, endTime, peopleCount, purpose? }` |
-| ออกห้อง | `POST /api/checkout` | `{ bookingId }` หรือ `{ roomId }`, `studentId?` |
+| ดูห้อง | `GET /api/rooms` | — (สถานะตอนนี้ + ชื่อผู้จองของห้องที่ไม่ว่าง) |
+| จองห้อง | `POST /api/bookings` | `{ roomId, fullName }` |
+| ออกห้อง | `POST /api/checkout` | `{ bookingId }` หรือ `{ roomId }`, `fullName?` |
 
 - สำเร็จ: `{ "ok": true, ... }` (จองห้องได้ `201`)
 - ไม่สำเร็จ: `{ "ok": false, "error": "<code>", "message": "..." }`
-  - `400 invalid` · `401 unauthorized` · `404 not_found` · `409 conflict` (เวลาชน) · `500 db_error` · `503 not_configured`
-- **ออกห้อง** ใช้ได้เฉพาะการจองที่กำลังใช้งานอยู่ตอนนี้: เวลาสิ้นสุดถูกเปลี่ยนเป็นเวลาปัจจุบันและห้องว่างทันที
+  - `400 invalid` · `401 unauthorized` · `404 not_found` · `409 conflict` (ห้องถูกจองอยู่) · `500 db_error` · `503 not_configured`
+- การจองเก็บแค่ **ชื่อผู้จอง** และ **ห้อง**: ห้องไม่ว่างตั้งแต่จองจนกว่าจะ **ออกห้อง** (หรือสิ้นวัน 23:59) แล้วห้องว่างทันที
 
 ตัวแปรที่ต้องตั้งค่า (ดู `.env.example`): `LAB_DB_URL`, `LAB_DB_SERVICE_ROLE_KEY`, `BOOKING_API_KEY`
