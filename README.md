@@ -83,4 +83,4 @@ npm run dev
   - `400 invalid` · `401 unauthorized` · `404 not_found` · `409 conflict` (เวลาชน) · `500 db_error` · `503 not_configured`
 - **ออกห้อง** ใช้ได้เฉพาะการจองที่กำลังใช้งานอยู่ตอนนี้: เวลาสิ้นสุดถูกเปลี่ยนเป็นเวลาปัจจุบันและห้องว่างทันที
 
-ตัวแปรที่ต้องตั้งค่า (ดู `.env.example`): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `BOOKING_API_KEY`
+ตัวแปรที่ต้องตั้งค่า (ดู `.env.example`): `LAB_DB_URL`, `LAB_DB_SERVICE_ROLE_KEY`, `BOOKING_API_KEY`
