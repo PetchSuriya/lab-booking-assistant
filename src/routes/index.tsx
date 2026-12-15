@@ -1,10 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState } from "react";
-import { chat } from "../lib/chat.functions";
+import { useEffect, useState } from "react";
 import { useHydrated } from "@tanstack/react-router";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import { ArrowUpRight, DoorOpen, Users, MessageCircle, LayoutGrid, Plus, Minus, RotateCcw } from "lucide-react";
+import { ArrowUpRight, DoorOpen, Users, LayoutGrid, Plus, Minus, RotateCcw } from "lucide-react";
 import { demoRooms, roomPresentation, type Booking, type Room } from "../lib/rooms";
 import { createBooking, listBookings, listRooms } from "../lib/booking.functions";
 
@@ -22,102 +21,34 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-type Msg = { role: "user" | "bot" | "error"; text: string };
+const BOTNOI_BOT_ID = "6b1fa18dbbd1a61128076d84";
 
-function getUserId() {
-  let id = localStorage.getItem("chat_user_id");
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem("chat_user_id", id);
-  }
-  return id;
+declare global {
+  interface Window { BN?: { init: (opts: { version: string }) => void } }
 }
 
-function ChatPanel() {
-  const send = useServerFn(chat);
-  const [msgs, setMsgs] = useState<Msg[]>([
-    { role: "bot", text: "สวัสดีครับ ต้องการจองห้องแล็บวันไหน เวลาเท่าไหร่ บอกได้เลยครับ" },
-  ]);
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const endRef = useRef<HTMLDivElement>(null);
-
+// Botnoi customer chat widget (floating bubble). Mounted client-side only, once per page.
+function BotnoiChat() {
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [msgs, loading]);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const text = input.trim();
-    if (!text || loading) return;
-    setInput("");
-    setMsgs((m) => [...m, { role: "user", text }]);
-    setLoading(true);
-    try {
-      const r = await send({ data: { message: text, userId: getUserId() } });
-      setMsgs((m) => [
-        ...m,
-        "reply" in r
-          ? { role: "bot", text: r.reply }
-          : { role: "error", text: "ขออภัย ตอนนี้ระบบตอบกลับไม่ได้ ลองใหม่อีกครั้งนะครับ" },
-      ]);
-    } catch {
-      setMsgs((m) => [...m, { role: "error", text: "เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่" }]);
-    } finally {
-      setLoading(false);
+    if (document.getElementById("bn-jssdk")) return;
+    if (!document.getElementById("bn-root")) {
+      const root = document.createElement("div");
+      root.id = "bn-root";
+      document.body.appendChild(root);
     }
-  }
-
-  return (
-    <div className="flex min-h-0 flex-1">
-      <div className="flex h-[400px] w-full flex-col overflow-hidden rounded-xl border bg-background">
-        <header className="border-b px-5 py-4">
-          <h1 className="text-lg font-semibold">ผู้ช่วยจองห้องแล็บ</h1>
-        </header>
-        <div className="flex-1 space-y-3 overflow-y-auto px-4 py-5">
-          {msgs.map((m, i) => (
-            <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-4 py-2 text-sm leading-relaxed ${
-                  m.role === "user"
-                    ? "rounded-br-sm bg-primary text-primary-foreground"
-                    : m.role === "error"
-                      ? "rounded-bl-sm bg-destructive/10 text-destructive"
-                      : "rounded-bl-sm bg-secondary text-secondary-foreground"
-                }`}
-              >
-                {m.text}
-              </div>
-            </div>
-          ))}
-          {loading && (
-            <div className="flex justify-start">
-              <div className="rounded-2xl rounded-bl-sm bg-secondary px-4 py-2 text-sm text-muted-foreground">
-                กำลังพิมพ์...
-              </div>
-            </div>
-          )}
-          <div ref={endRef} />
-        </div>
-        <form onSubmit={submit} className="flex gap-2 border-t p-3">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="พิมพ์ข้อความ..."
-            aria-label="ข้อความ"
-            className="min-w-0 flex-1 rounded-full border bg-background px-4 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring"
-          />
-          <button
-            type="submit"
-            disabled={loading || !input.trim()}
-            className="shrink-0 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
-          >
-            ส่ง
-          </button>
-        </form>
-      </div>
-    </div>
-  );
+    const box = document.createElement("div");
+    box.className = "bn-customerchat";
+    box.setAttribute("bot_id", BOTNOI_BOT_ID);
+    box.setAttribute("theme_color", "#ffd5b3");
+    document.body.appendChild(box);
+    const js = document.createElement("script");
+    js.id = "bn-jssdk";
+    js.src = "https://console.botnoi.ai/customerchat/index.js";
+    js.async = true;
+    js.onload = () => window.BN?.init({ version: "1.0" });
+    document.body.appendChild(js);
+  }, []);
+  return null;
 }
 
 const fieldClass = "w-full rounded-md border bg-background px-3 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring";
@@ -312,8 +243,8 @@ function Index() {
           </aside>
         </div>
         {!live && loadState === "failed" && <div className="sample-notice"><span className="notice-dot" /><p><strong>กำลังแสดงข้อมูลตัวอย่าง</strong> เชื่อมต่อฐานข้อมูลการจองไม่สำเร็จ ชื่อห้อง ผัง และสถานะจึงยังไม่ใช่ข้อมูลจริง</p></div>}
-        <details className="chat-disclosure"><summary><MessageCircle size={19} /><span>พูดคุยกับผู้ช่วยจองห้องแล็บ</span><span className="chat-summary-note">เปิดแชท</span></summary><div className="p-4"><ChatPanel /></div></details>
       </main>
+      <BotnoiChat />
       <footer className="app-footer">ผู้ช่วยจองห้องแล็บ · ดูสถานะห้องได้อย่างชัดเจน</footer>
     </div>
   );
