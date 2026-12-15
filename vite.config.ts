@@ -7,7 +7,12 @@
 // the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+import { existsSync } from "node:fs";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+
+// Local dev: expose server secrets (SUPABASE_*, BOTNOI_*) from .env to process.env.
+// Hosted deploys get them from the platform's secrets instead.
+if (existsSync(".env")) process.loadEnvFile(".env");
 
 export default defineConfig({
   tanstackStart: {

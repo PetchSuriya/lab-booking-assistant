@@ -66,3 +66,21 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## API สำหรับระบบภายนอก
+
+ทุก endpoint ต้องส่ง API key: `Authorization: Bearer <BOOKING_API_KEY>` (หรือ `x-api-key: <BOOKING_API_KEY>`)
+ทดลองเรียกได้ที่หน้า `/api-test` · เวลาทั้งหมดเป็นเวลาไทย (Asia/Bangkok)
+
+| | Method & path | Body / query |
+| --- | --- | --- |
+| ดูห้อง | `GET /api/rooms?date=YYYY-MM-DD` | `date` ไม่บังคับ (ค่าเริ่มต้น = วันนี้) |
+| จองห้อง | `POST /api/bookings` | `{ roomId, fullName, studentId, date, startTime, endTime, peopleCount, purpose? }` |
+| ออกห้อง | `POST /api/checkout` | `{ bookingId }` หรือ `{ roomId }`, `studentId?` |
+
+- สำเร็จ: `{ "ok": true, ... }` (จองห้องได้ `201`)
+- ไม่สำเร็จ: `{ "ok": false, "error": "<code>", "message": "..." }`
+  - `400 invalid` · `401 unauthorized` · `404 not_found` · `409 conflict` (เวลาชน) · `500 db_error` · `503 not_configured`
+- **ออกห้อง** ใช้ได้เฉพาะการจองที่กำลังใช้งานอยู่ตอนนี้: เวลาสิ้นสุดถูกเปลี่ยนเป็นเวลาปัจจุบันและห้องว่างทันที
+
+ตัวแปรที่ต้องตั้งค่า (ดู `.env.example`): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `BOOKING_API_KEY`
